@@ -1,5 +1,3 @@
-# Inactive additive catalog. Merge download entries and REPLACE edit_batch only.
-# Preserve other deployed Kachinco tools and connection settings; see docs/KACHINCO_CLIPS.md.
 {
   "id": "kachinco",
   "namespace": "kachinco",
@@ -1007,6 +1005,32 @@
                         "sequenceId",
                         "captionIds",
                         "patch"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mediaAssetId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "textComposition": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "RegisterKineticText"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "mediaAssetId",
+                        "name",
+                        "textComposition"
                       ],
                       "additionalProperties": false
                     },

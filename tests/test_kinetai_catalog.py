@@ -11,6 +11,33 @@ from flamoris_mcp_hub.config import Catalog, UpstreamConfig
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_embedded_text_registration_has_no_filesystem_grant():
+    for name in ("_kachinco-clips.example.yaml", "_kachinco-titles.example.yaml"):
+        config = UpstreamConfig.model_validate(
+            yaml.safe_load((ROOT / "config/mcps" / name).read_text())
+        )
+        edit = next(t for t in config.tools if t.name == "edit_batch")
+        commands = edit.input_schema["properties"]["input"]["properties"]["commands"]["items"][
+            "oneOf"
+        ]
+        registration = next(
+            c for c in commands if c["properties"]["type"]["const"] == "RegisterKineticText"
+        )
+        assert set(registration["required"]) == {"type", "mediaAssetId", "name", "textComposition"}
+        assert set(registration["properties"]) == set(registration["required"])
+        assert registration["additionalProperties"] is False
+        assert "RegisterMedia" not in {c["properties"]["type"]["const"] for c in commands}
+        validator = Draft202012Validator(registration)
+        payload = {
+            "type": "RegisterKineticText",
+            "mediaAssetId": "11111111-1111-4111-8111-111111111111",
+            "name": "Text",
+            "textComposition": "{}",
+        }
+        assert not list(validator.iter_errors(payload))
+        assert list(validator.iter_errors(dict(payload, sourcePath="/etc/passwd")))
+
+
 def test_kinetic_command_is_pinned_in_both_existing_catalogs():
     producer = json.loads((ROOT / "tests/fixtures/kachinco-clip-tools.json").read_text())
     descriptor = producer[0]["inputSchema"]
