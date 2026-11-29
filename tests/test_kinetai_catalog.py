@@ -23,9 +23,7 @@ def test_embedded_text_registration_has_no_filesystem_grant():
         registration = next(
             c for c in commands if c["properties"]["type"]["const"] == "RegisterKineticText"
         )
-        assert set(registration["required"]) == {
-            "type", "mediaAssetId", "name", "textComposition"
-        }
+        assert set(registration["required"]) == {"type", "mediaAssetId", "name", "textComposition"}
         assert set(registration["properties"]) == set(registration["required"])
         assert registration["additionalProperties"] is False
         assert "RegisterMedia" not in {c["properties"]["type"]["const"] for c in commands}
