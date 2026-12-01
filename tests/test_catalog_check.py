@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import json
 import logging
@@ -150,6 +151,60 @@ async def test_discovery_uses_one_fresh_session_and_never_calls_tools(monkeypatc
     await catalog_check._list_tools("https://example.invalid/mcp", {})
     await catalog_check._list_tools("https://example.invalid/mcp", {})
     assert events == ["client", "transport", "session", "initialize", "tools/list", "closed"] * 2
+
+
+async def test_discovery_log_redaction_is_task_scoped_and_restores_factory(caplog):
+    entered = [asyncio.Event(), asyncio.Event()]
+    release = [asyncio.Event(), asyncio.Event()]
+    original_factory = logging.getLogRecordFactory()
+    logger = logging.getLogger("mcp.client.streamable_http")
+
+    async def worker(index):
+        with catalog_check._private_discovery_logs():
+            entered[index].set()
+            await release[index].wait()
+            try:
+                raise ValueError("PRIVATE_CHILD_EXCEPTION")
+            except ValueError:
+                logger.exception("PRIVATE_CHILD_MESSAGE")
+
+    with caplog.at_level(logging.DEBUG):
+        first = asyncio.create_task(worker(0))
+        await entered[0].wait()
+        second = asyncio.create_task(worker(1))
+        await entered[1].wait()
+        # Same logger, unrelated task: ordinary errors must not be muted/redacted.
+        logger.error("unrelated operation remains visible")
+        release[0].set()
+        await first  # the first-entered scope exits before the second
+        assert logging.getLogRecordFactory() is not original_factory
+        release[1].set()
+        await second
+        assert logging.getLogRecordFactory() is original_factory
+        logger.error("after discovery remains visible")
+    assert "PRIVATE_CHILD" not in caplog.text
+    assert "unrelated operation remains visible" in caplog.text
+    assert "after discovery remains visible" in caplog.text
+    assert (
+        sum(r.getMessage() == "Catalog discovery diagnostic redacted" for r in caplog.records) == 2
+    )
+
+
+async def test_discovery_log_redaction_cancellation_restores_factory():
+    entered = asyncio.Event()
+    original_factory = logging.getLogRecordFactory()
+
+    async def waiting():
+        with catalog_check._private_discovery_logs():
+            entered.set()
+            await asyncio.Event().wait()
+
+    request = asyncio.create_task(waiting())
+    await entered.wait()
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+    assert logging.getLogRecordFactory() is original_factory
 
 
 def test_cli_error_receipt_never_echoes_sensitive_exception(tmp_path, monkeypatch, capsys):

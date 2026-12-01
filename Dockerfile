@@ -12,7 +12,8 @@ COPY src ./src
 
 RUN python -m pip install --no-cache-dir .
 
-RUN useradd --create-home --uid 10001 flamoris
+RUN useradd --create-home --uid 10001 flamoris \
+    && install -d -m 0700 -o 10001 -g 10001 /app/catalog-state
 USER flamoris
 
 EXPOSE 8765
