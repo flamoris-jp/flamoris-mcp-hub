@@ -1,3 +1,22 @@
+# Explicit tool catalog management — 2026-12-01 (Hub #66)
+
+Adds opt-in `hub.catalog.check/apply/rollback` with fresh bounded HTTP discovery,
+reviewable schema/annotation diffs, authenticated full edit desktop observations,
+short-lived fenced candidates, private atomic tool-only snapshots and one previous
+generation. Runtime activation preserves deployment settings and unrelated sessions;
+busy routes reject updates, desktop changes require reconnect, and external clients
+must separately refresh discovery. Startup stays offline and exact forwarding parity,
+authorization/provenance, maintenance admission and no-replay remain in force.
+
+Source validation covers persistence/rollback/restart, malformed/offline discovery,
+readOnly desktop rejection, superseded candidates, in-flight refusal and write faults.
+Local full suite: **220 passed**, including actual authenticated MCP HTTP discovery,
+live tool activation and forwarding. Ruff lint/format, diff whitespace checks and
+wheel build pass. These results do not certify a live FLAMORIS deployment.
+See [operator setup and limits](docs/CATALOG_UPDATES.md). Compose supplies an opt-in
+state volume; the published Updater recipe/release is unchanged. Publication, merge,
+live deployment and actual ChatGPT discovery acceptance remain separate.
+
 # Reference catalog alignment — 2026-10-13
 
 Adds the IPAdapter model kind and reviewed reference-profile description to the inactive Generation example and schema fixture. Preserves current individual-client configuration and 25-tool routing. Live operator catalog refresh remains separate from source CI.

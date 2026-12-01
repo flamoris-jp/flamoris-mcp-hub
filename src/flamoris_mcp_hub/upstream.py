@@ -4,6 +4,7 @@ import contextlib
 import copy
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -70,6 +71,7 @@ class LazyConnection:
         self.connected = False
         self.last_error: str | None = None
         self.catalog_mismatch: str | None = None
+        self.processing = False
         self._send, self._receive = anyio.create_memory_object_stream[_Request](16)
         self._started = False
         self._closing = False
@@ -157,6 +159,7 @@ class LazyConnection:
         try:
             async with self._receive:
                 async for request in self._receive:
+                    self.processing = True
                     try:
                         if self._closing:
                             raise RuntimeError("upstream connection is shutting down")
@@ -230,6 +233,7 @@ class LazyConnection:
                         self.last_error = str(exc)
                         request.error = exc
                     finally:
+                        self.processing = False
                         request.reply.set()
         finally:
             self.connected = False
@@ -237,11 +241,20 @@ class LazyConnection:
 
 
 class UpstreamRegistry:
-    def __init__(self, catalog: Catalog) -> None:
+    def __init__(self, catalog: Catalog, *, catalog_state_dir: Path | None = None) -> None:
+        from .catalog_update import CatalogManager
+
+        self.catalog_manager = (
+            CatalogManager(catalog, catalog_state_dir) if catalog_state_dir is not None else None
+        )
         self.catalog = catalog
+        self._active_calls = dict.fromkeys(catalog.configs, 0)
+        self._refreshing: set[str] = set()
         self._connections = {
             c.id: (
-                ReverseConnection(c) if c.transport == "reverse-websocket" else LazyConnection(c)
+                ReverseConnection(c, capture_catalog=self.catalog_manager is not None)
+                if c.transport == "reverse-websocket"
+                else LazyConnection(c)
             )
             for c in catalog.configs.values()
         }
@@ -249,14 +262,18 @@ class UpstreamRegistry:
 
     @contextlib.asynccontextmanager
     async def run(self):
-        async with anyio.create_task_group() as group:
-            self._group = group
-            try:
-                yield self
-            finally:
-                for connection in self._connections.values():
-                    await connection.close()
-                self._group = None
+        try:
+            async with anyio.create_task_group() as group:
+                self._group = group
+                try:
+                    yield self
+                finally:
+                    for connection in self._connections.values():
+                        await connection.close()
+                    self._group = None
+        finally:
+            if self.catalog_manager is not None:
+                self.catalog_manager.close()
 
     def status(self) -> list[dict[str, object]]:
         return [
@@ -269,6 +286,14 @@ class UpstreamRegistry:
                 "connected": c.connected,
                 "last_error": c.last_error,
                 "catalog_mismatch": c.catalog_mismatch,
+                **(
+                    {
+                        "catalog_revision": self.catalog_manager.revision(c.config),
+                        "catalog_rollback_available": c.config.id in self.catalog_manager.records,
+                    }
+                    if self.catalog_manager is not None
+                    else {}
+                ),
             }
             for c in self._connections.values()
         ]
@@ -285,6 +310,12 @@ class UpstreamRegistry:
             raise RuntimeError("Hub registry is not running")
         config, tool = self.catalog.tools[public_name]
         connection = self._connections[config.id]
-        if config.external_provenance_secret_env is not None:
-            return await connection.call_tool(self._group, tool.name, arguments, identity)
-        return await connection.call_tool(self._group, tool.name, arguments)
+        if config.id in self._refreshing:
+            raise ConnectionError("upstream catalog is being refreshed")
+        self._active_calls[config.id] += 1
+        try:
+            if config.external_provenance_secret_env is not None:
+                return await connection.call_tool(self._group, tool.name, arguments, identity)
+            return await connection.call_tool(self._group, tool.name, arguments)
+        finally:
+            self._active_calls[config.id] -= 1

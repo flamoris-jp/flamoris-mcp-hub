@@ -320,6 +320,18 @@ If transport fails **after the real tool call may have been sent**, the Hub does
 
 Each upstream has a dedicated task that owns its session from connection through shutdown. Calls to one upstream are queued (up to 16 waiting requests) and serialized. Cancelled requests and requests still waiting when shutdown begins are skipped before dispatch; a call already sent to the upstream is not retried. The Hub configures HTTP timeouts of 30 seconds for connect/write/pool and 300 seconds for read. A catalog mismatch stops forwarding and appears in `hub.upstreams.list`; update the YAML from the reviewed upstream contract and restart the Hub. The tracked `config/mcps/_generation.example.yaml` template reflects the current Generation MCP tool schemas, including nested workflow arguments and `generation.inputs.create/get/delete`. It is not an enabled deployment target until you copy it to a runtime YAML file. Existing deployments must update their runtime `generation.yaml` and restart the Hub to expose the new tools; the template is never activated automatically.
 
+### Updating an existing tool catalog
+
+The opt-in [Hub catalog manager](docs/CATALOG_UPDATES.md) adds
+`hub.catalog.check/apply/rollback`: explicit discovery, reviewable schema/annotation
+diffs, atomic tool-only persistence, live activation and one-generation rollback.
+It supports fresh HTTP discovery and authenticated full edit desktop registrations.
+YAML connection settings remain read-only and startup stays offline. Enabling
+`FLAMORIS_MCP_HUB_CATALOG_STATE_DIR` grants catalog administration to every existing
+authenticated Hub client; it is disabled by default. External clients still need
+to refresh their own discovery after Hub activation. Updater continues to manage
+application binaries, independently of these tool definitions.
+
 ### Adding an MCP
 
 Adding an MCP is intentionally file-based:

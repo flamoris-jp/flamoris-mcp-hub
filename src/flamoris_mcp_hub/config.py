@@ -126,8 +126,8 @@ class Catalog:
                 public_name = f"{config.namespace}.{tool.name}"
                 if public_name in self.tools:
                     raise ValueError(f"duplicate public tool name: {public_name}")
-                if public_name == "hub.upstreams.list":
-                    raise ValueError("reserved public tool name: hub.upstreams.list")
+                if public_name == "hub.upstreams.list" or public_name.startswith("hub.catalog."):
+                    raise ValueError(f"reserved public tool name: {public_name}")
                 self.tools[public_name] = (config, tool)
 
 

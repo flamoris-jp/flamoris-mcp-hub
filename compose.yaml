@@ -9,8 +9,13 @@ services:
       FLAMORIS_MCP_HUB_ENV_FILE: /app/.env
       FLAMORIS_MCP_HUB_ALLOWED_HOSTS: ${FLAMORIS_MCP_HUB_ALLOWED_HOSTS:-}
       FLAMORIS_MCP_HUB_ALLOWED_ORIGINS: ${FLAMORIS_MCP_HUB_ALLOWED_ORIGINS:-}
+      FLAMORIS_MCP_HUB_CATALOG_STATE_DIR: ${FLAMORIS_MCP_HUB_CATALOG_STATE_DIR:-}
     volumes:
       - ./config/mcps:/app/config/mcps:ro
       - ./.env:/app/.env:ro
+      - catalog-state:/app/catalog-state
     ports:
       - "${FLAMORIS_MCP_HUB_BIND:-127.0.0.1}:${FLAMORIS_MCP_HUB_PORT:-8765}:8765"
+
+volumes:
+  catalog-state:

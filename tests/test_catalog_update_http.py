@@ -1,0 +1,108 @@
+"""Fresh upstream discovery and live activation over actual authenticated MCP HTTP."""
+
+import json
+
+import httpx2
+import yaml
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+from mcp.server import Server
+from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
+from test_provenance_http import ANONYMOUS, SCHEMA, running
+
+from flamoris_mcp_hub.auth import CLIENTS_FILE_ENV, TOKEN_ENV
+from flamoris_mcp_hub.server import create_app
+
+
+async def test_authenticated_check_apply_route_and_offline_rollback(tmp_path, monkeypatch):
+    listed, called = [], []
+
+    async def list_tools(ctx, params):
+        listed.append("list")
+        return ListToolsResult(tools=[Tool(name="new", input_schema=SCHEMA)])
+
+    async def call_tool(ctx, params):
+        called.append(params.name)
+        return CallToolResult(content=[TextContent(type="text", text="upstream-result")])
+
+    downstream = Server("test catalog producer", on_list_tools=list_tools, on_call_tool=call_tool)
+    async with running(downstream.streamable_http_app()) as url:
+        config_dir = tmp_path / "mcps"
+        config_dir.mkdir()
+        source = config_dir / "one.yaml"
+        source.write_text(
+            yaml.safe_dump(
+                {
+                    "id": "one",
+                    "namespace": "one",
+                    "url": url,
+                    "tools": [{"name": "old", "input_schema": SCHEMA}],
+                }
+            )
+        )
+        original = source.read_bytes()
+        monkeypatch.setenv(TOKEN_ENV, ANONYMOUS)
+        monkeypatch.delenv(CLIENTS_FILE_ENV, raising=False)
+        monkeypatch.setenv("FLAMORIS_MCP_HUB_CONFIG_DIR", str(config_dir))
+        monkeypatch.setenv("FLAMORIS_MCP_HUB_ENV_FILE", str(tmp_path / "absent"))
+        monkeypatch.setenv("FLAMORIS_MCP_HUB_CATALOG_STATE_DIR", str(tmp_path / "state"))
+        async with running(create_app()) as hub_url:
+            assert not listed and not called  # startup never discovers upstream
+            async with httpx2.AsyncClient(trust_env=False) as anonymous:
+                response = await anonymous.post(
+                    hub_url,
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "hub.catalog.check",
+                            "arguments": {"upstream_id": "one"},
+                        },
+                    },
+                )
+                assert response.status_code == 401
+                assert not listed
+            async with (
+                httpx2.AsyncClient(
+                    headers={"Authorization": "Bearer " + ANONYMOUS}, trust_env=False
+                ) as client,
+                streamable_http_client(hub_url, http_client=client) as streams,
+                ClientSession(*streams) as session,
+            ):
+                await session.initialize()
+                before = await session.list_tools()
+                assert "one.old" in {tool.name for tool in before.tools}
+                preview = await session.call_tool("hub.catalog.check", {"upstream_id": "one"})
+                assert not preview.is_error
+                candidate = preview.structured_content
+                assert candidate["diff"]["added"] == ["new"]
+                assert len(listed) == 1 and not called
+                apply = await session.call_tool(
+                    "hub.catalog.apply",
+                    {
+                        "upstream_id": "one",
+                        "candidate_id": candidate["candidate_id"],
+                    },
+                )
+                assert apply.structured_content["status"] == "applied"
+                after = await session.list_tools()
+                assert "one.new" in {tool.name for tool in after.tools}
+                assert "one.old" not in {tool.name for tool in after.tools}
+                assert not (await session.call_tool("one.new", {})).is_error
+                assert called == ["new"]
+                status = await session.call_tool("hub.upstreams.list", {})
+                observed = json.loads(status.content[0].text)["upstreams"][0]
+                assert observed["catalog_rollback_available"]
+                assert observed["catalog_revision"] == apply.structured_content["revision"]
+                list_count = len(listed)
+                rollback = await session.call_tool(
+                    "hub.catalog.rollback",
+                    {
+                        "upstream_id": "one",
+                        "revision": observed["catalog_revision"],
+                    },
+                )
+                assert rollback.structured_content["status"] == "rolled_back"
+                assert len(listed) == list_count and called == ["new"]
+        assert source.read_bytes() == original

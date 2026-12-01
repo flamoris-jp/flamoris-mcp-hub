@@ -27,6 +27,7 @@ from mcp.types import (
 from starlette.types import Receive, Scope, Send
 
 from .auth import IDENTITY_SCOPE_KEY, BearerAuth, ExternalIdentity, client_token, configured_clients
+from .catalog_update import CatalogUpdateError
 from .config import env_file
 from .reverse import DesktopGateway
 from .runtime import start_registry
@@ -52,6 +53,51 @@ HUB_STATUS_TOOL = Tool(
 )
 
 
+def _catalog_tool(operation: str, description: str, extra: dict | None = None) -> Tool:
+    fields = {
+        "upstream_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        **(extra or {}),
+    }
+    return Tool(
+        name="hub.catalog." + operation,
+        description=description,
+        annotations=ToolAnnotations(
+            readOnlyHint=operation == "check",
+            destructiveHint=operation != "check",
+            openWorldHint=False,
+            idempotentHint=False,
+        ),
+        input_schema={
+            "type": "object",
+            "properties": fields,
+            "required": list(fields),
+            "additionalProperties": False,
+        },
+    )
+
+
+CATALOG_TOOLS = [
+    _catalog_tool(
+        "check",
+        "Discover one configured MCP's catalog and preview a five-minute candidate. "
+        "No upstream tool calls or automatic acceptance. Review schemas before applying.",
+    ),
+    _catalog_tool(
+        "apply",
+        "Explicitly approve a checked catalog, persist its backup and activate it. "
+        "May add/remove public tools; external client discovery must be refreshed.",
+        {"candidate_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
+    ),
+    _catalog_tool(
+        "rollback",
+        "Restore the previous tool catalog at the expected revision. "
+        "Desktop connectors must reconnect; upstream applications are unchanged.",
+        {"revision": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+    ),
+]
+CATALOG_TOOL_MAP = {tool.name: tool for tool in CATALOG_TOOLS}
+
+
 @asynccontextmanager
 async def lifespan(_server):
     _catalog, registry = start_registry()
@@ -73,7 +119,8 @@ async def on_list_tools(
         )
         for public_name, (_config, tool) in sorted(registry.catalog.tools.items())
     ]
-    return ListToolsResult(tools=[HUB_STATUS_TOOL, *configured])
+    management = CATALOG_TOOLS if registry.catalog_manager is not None else []
+    return ListToolsResult(tools=[HUB_STATUS_TOOL, *management, *configured])
 
 
 def error_result(message: str) -> CallToolResult:
@@ -89,6 +136,24 @@ async def on_call_tool(
 ) -> CallToolResult:
     registry = ctx.lifespan_context
     arguments: dict[str, Any] = params.arguments or {}
+
+    if params.name in CATALOG_TOOL_MAP:
+        manager = registry.catalog_manager
+        if manager is None:
+            return error_result("catalog_management_disabled")
+        try:
+            jsonschema.validate(arguments, CATALOG_TOOL_MAP[params.name].input_schema)
+        except ValidationError:
+            return error_result("invalid_catalog_arguments")
+        try:
+            operation = params.name.rsplit(".", 1)[1]
+            result = await getattr(manager, operation)(registry, **arguments)
+            return CallToolResult(
+                content=[TextContent(type="text", text=json.dumps(result))],
+                structured_content=result,
+            )
+        except CatalogUpdateError as exc:
+            return error_result(str(exc))
 
     if params.name == HUB_STATUS_TOOL.name:
         return CallToolResult(

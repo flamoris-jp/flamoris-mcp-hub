@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import hmac
 import json
 import os
+import time
 import uuid
 from fnmatch import fnmatchcase
 from typing import Any
@@ -20,7 +22,7 @@ MAX_BYTES = 4 * 1024 * 1024
 
 
 class ReverseConnection:
-    def __init__(self, config: UpstreamConfig) -> None:
+    def __init__(self, config: UpstreamConfig, *, capture_catalog: bool = False) -> None:
         self.config = config
         self.connected = False
         self.last_error: str | None = None
@@ -29,6 +31,10 @@ class ReverseConnection:
         self._pending: tuple[str, asyncio.Future] | None = None
         self._available: set[str] = set()
         self._closing = False
+        # A full authenticated edit registration may be reviewed even when its
+        # schema mismatch rejects this socket. No grants/document tokens are kept.
+        self.catalog_observation: tuple[float, str, dict[str, dict]] | None = None
+        self._capture_catalog = capture_catalog
 
     async def close(self) -> None:
         self._closing = True
@@ -89,6 +95,7 @@ class ReverseConnection:
         if self._closing or self._socket is not None:
             await socket.close(code=1008)  # no takeover of a live instance
             return
+        self.catalog_observation = None
         self._socket = socket
         try:
             await socket.accept()
@@ -117,6 +124,25 @@ class ReverseConnection:
                 ):
                     raise ValueError("invalid catalog")
                 actual[tool["name"]] = tool["inputSchema"]
+            if "mcp.context" not in actual:
+                raise ValueError("catalog requires mcp.context")
+            if self._capture_catalog and hello["permission"] == "edit":
+                from .catalog_update import CatalogUpdateError, digest, validate_tools
+
+                try:
+                    validate_tools(
+                        [{"name": name, "input_schema": schema} for name, schema in actual.items()]
+                    )
+                except CatalogUpdateError:
+                    # Optional update discovery cannot tighten the existing v1
+                    # routing contract for tools outside the pinned catalog.
+                    pass
+                else:
+                    self.catalog_observation = (
+                        time.monotonic(),
+                        digest(actual),
+                        copy.deepcopy(actual),
+                    )
             available = set()
             for configured in self.config.tools:
                 if configured.name in actual:
@@ -188,6 +214,7 @@ class DesktopGateway:
         # Native desktop connectors never need browser-origin WebSockets.
         valid = (
             isinstance(connection, ReverseConnection)
+            and connection.config.id not in getattr(registry, "_refreshing", set())
             and len(hosts) == 1
             and any(fnmatchcase(hosts[0], pattern) for pattern in self.allowed_hosts)
             and not any(k.lower() == b"origin" for k, _ in headers)
