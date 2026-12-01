@@ -1,8 +1,18 @@
+import tomllib
 from pathlib import Path
 
 from flamoris_update_core.resources import TreeBinding, TreeResource
 
+from flamoris_mcp_hub import __version__, updater
 from flamoris_mcp_hub.updater import inspect_domain
+
+
+def test_public_and_owner_versions_match_release_metadata(monkeypatch):
+    root = Path(__file__).parents[1]
+    version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+    assert __version__ == version
+    monkeypatch.setattr(updater, "ApplicationOwner", lambda *args: args)
+    assert updater.factory(object())[2] == version
 
 
 def tree(tmp_path, name):

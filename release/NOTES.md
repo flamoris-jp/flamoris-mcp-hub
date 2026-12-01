@@ -1,3 +1,23 @@
+# FLAMORIS MCP Hub 1.0.4
+
+Adds opt-in catalog check, reviewable diff, live apply and one-generation rollback
+for configured HTTP and desktop MCP routes. Source YAML connection settings stay
+read-only. Discovery logs redact response payloads/tracebacks, and unchanged
+applies preserve rollback history, revision and live connections.
+
+Catalog administration remains disabled until a private persistent state directory
+is explicitly configured. Existing Updater deployments preserve their current
+mount/network/port/environment bindings and therefore need separate operator
+provisioning for this additional writable state mount. Updating the binary alone
+does not enable catalog administration or refresh ChatGPT's client-side discovery.
+
+Updater compatibility is declared from 1.0.3 and exercised against the published
+predecessor on both architectures. Existing configuration, catalogs, credentials
+and unrelated application data are retained. Previous immutable releases are not
+replaced. Source validation and release publication do not certify live rollout.
+
+## Previous release notes
+
 # FLAMORIS MCP Hub 1.0.3
 
 Accept 16 MiB MCP request envelopes and use standard JSON responses for tool
