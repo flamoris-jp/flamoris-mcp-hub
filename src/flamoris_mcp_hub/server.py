@@ -29,6 +29,7 @@ from starlette.types import Receive, Scope, Send
 from .auth import IDENTITY_SCOPE_KEY, BearerAuth, ExternalIdentity, client_token, configured_clients
 from .catalog_update import CatalogUpdateError
 from .config import env_file
+from .file_params import KEY
 from .reverse import DesktopGateway
 from .runtime import start_registry
 from .upstream import UpstreamRegistry
@@ -116,6 +117,7 @@ async def on_list_tools(
             description=tool.description,
             input_schema=tool.input_schema,
             annotations=tool.annotations.to_mcp(),
+            meta={KEY: tool.file_params} if tool.file_params is not None else None,
         )
         for public_name, (_config, tool) in sorted(registry.catalog.tools.items())
     ]
@@ -176,6 +178,9 @@ async def on_call_tool(
     try:
         jsonschema.validate(instance=arguments, schema=tool.input_schema)
     except ValidationError as exc:
+        if tool.file_params is not None:
+            # Validator messages can echo a signed attachment URL.
+            return error_result(f"Invalid arguments for {params.name}")
         return error_result(f"Invalid arguments for {params.name}: {exc.message}")
 
     try:
@@ -192,7 +197,7 @@ async def on_call_tool(
 
 server = Server(
     "FLAMORIS MCP Hub",
-    version="1.0.4",
+    version="1.0.5",
     lifespan=lifespan,
     on_list_tools=on_list_tools,
     on_call_tool=on_call_tool,
@@ -244,13 +249,27 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
 
     runtime_server = Server(
         "FLAMORIS MCP Hub",
-        version="1.0.4",
+        version="1.0.5",
         lifespan=runtime_lifespan,
         on_list_tools=on_list_tools,
         on_call_tool=on_call_tool,
     )
     security = transport_security()
-    http = BearerAuth(
+
+    class PrivateBearerAuth(BearerAuth):
+        async def __call__(self, scope, receive, send):
+            from .catalog_check import _private_discovery_logs
+
+            registry = holder.get("registry")
+            if registry is not None and any(
+                tool.file_params is not None for _config, tool in registry.catalog.tools.values()
+            ):
+                with _private_discovery_logs("File transport diagnostic redacted"):
+                    await super().__call__(scope, receive, send)
+            else:
+                await super().__call__(scope, receive, send)
+
+    http = PrivateBearerAuth(
         runtime_server.streamable_http_app(
             streamable_http_path=mcp_path,
             host=host,
@@ -264,6 +283,7 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
         token,
         clients,
     )
+
     return DesktopGateway(http, holder, security.allowed_hosts)
 
 

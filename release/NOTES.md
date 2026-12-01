@@ -1,3 +1,14 @@
+# FLAMORIS MCP Hub 1.0.5
+
+Preserve/pin host file-parameter metadata through static discovery, lazy contract
+checks and explicit catalog update/rollback. Validate the complete file-object
+schema, sanitize private validation/transport diagnostics and keep legacy catalog
+serialization stable. No file fetching, upload state, credential forwarding or
+new Hub tool is introduced. Matched producer/tool scan and live Work acceptance
+are separate. Updater compatibility covers 1.0.3 and 1.0.4 with retained profiles.
+
+## Previous: 1.0.4
+
 # FLAMORIS MCP Hub 1.0.4
 
 Adds opt-in catalog check, reviewable diff, live apply and one-generation rollback

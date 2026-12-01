@@ -4,6 +4,11 @@ Controller #26 adds [declarative image ComfyWorkFlow registration](https://githu
 
 Single-entry MCP hub for FLAMORIS, aggregating and routing namespaced tools across multiple MCP servers.
 
+Hub 1.0.5 adds opt-in [host file-parameter metadata](docs/FILE_PARAMETERS.md).
+It preserves reviewed attachment-input hints without fetching URLs or carrying
+file bytes. Existing catalogs/digests remain compatible; live host acceptance is
+separate from metadata forwarding tests.
+
 FLAMORIS MCP Hub provides one MCP-facing entry point for independently owned FLAMORIS MCP servers.
 It reads a static tool catalog, exposes tools under explicit namespaces, and routes calls to the correct upstream server without taking ownership of application state.
 

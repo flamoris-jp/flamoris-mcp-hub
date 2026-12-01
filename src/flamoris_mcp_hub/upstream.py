@@ -16,6 +16,7 @@ from mcp.types import CallToolResult
 
 from .auth import ExternalIdentity
 from .config import Catalog, CatalogAnnotations, UpstreamConfig
+from .file_params import tool_file_params
 from .provenance import ProvenanceSigner
 from .reverse import ReverseConnection
 
@@ -146,10 +147,27 @@ class LazyConnection:
                 raise LookupError(
                     f"catalog mismatch: {self.config.id}.{configured.name} annotations changed"
                 )
+            try:
+                file_params = tool_file_params(actual)
+            except (TypeError, ValueError):
+                raise LookupError(
+                    f"catalog mismatch: {self.config.id}.{configured.name} invalid file metadata"
+                ) from None
+            if configured.file_params != file_params:
+                raise LookupError(
+                    f"catalog mismatch: {self.config.id}.{configured.name} file metadata changed"
+                )
         self.catalog_mismatch = None
 
     async def _owner(self) -> None:
-        with anyio.CancelScope() as owner_scope:
+        from .catalog_check import _private_discovery_logs
+
+        privacy = (
+            _private_discovery_logs("File transfer diagnostic redacted")
+            if any(tool.file_params is not None for tool in self.config.tools)
+            else contextlib.nullcontext()
+        )
+        with privacy, anyio.CancelScope() as owner_scope:
             await self._run_owner(owner_scope)
 
     async def _run_owner(self, owner_scope: anyio.CancelScope) -> None:
