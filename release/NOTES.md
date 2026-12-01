@@ -1,3 +1,13 @@
+# FLAMORIS MCP Hub 1.0.6
+
+Add request-scoped `client_transport` observations to the existing status result.
+Only bounded flags/protocol date are exposed; raw metadata and transport secrets
+are never returned. No descriptor/input change, fetching, download adapter or
+file-extension advertisement. Files-to-Work acceptance remains pending.
+
+Updater compatible from 1.0.3/1.0.4/1.0.5; retained settings and catalogs stay under
+the existing update authority. See docs/DOWNLOAD_BOUNDARY.md.
+
 # FLAMORIS MCP Hub 1.0.5
 
 Preserve/pin host file-parameter metadata through static discovery, lazy contract

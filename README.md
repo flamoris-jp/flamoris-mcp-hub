@@ -4,6 +4,11 @@ Controller #26 adds [declarative image ComfyWorkFlow registration](https://githu
 
 Single-entry MCP hub for FLAMORIS, aggregating and routing namespaced tools across multiple MCP servers.
 
+Hub 1.0.6 adds a bounded `client_transport` observation to `hub.upstreams.list`.
+It reports this request's file-download declaration and protocol version without
+printing raw metadata. This is diagnostic only; no file download adapter is
+implemented or advertised. See [download boundary](docs/DOWNLOAD_BOUNDARY.md).
+
 Hub 1.0.5 adds opt-in [host file-parameter metadata](docs/FILE_PARAMETERS.md).
 It preserves reviewed attachment-input hints without fetching URLs or carrying
 file bytes. Existing catalogs/digests remain compatible; live host acceptance is

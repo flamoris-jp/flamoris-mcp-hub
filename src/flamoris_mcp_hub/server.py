@@ -28,6 +28,7 @@ from starlette.types import Receive, Scope, Send
 
 from .auth import IDENTITY_SCOPE_KEY, BearerAuth, ExternalIdentity, client_token, configured_clients
 from .catalog_update import CatalogUpdateError
+from .client_transport import client_transport_status
 from .config import env_file
 from .file_params import KEY
 from .reverse import DesktopGateway
@@ -163,7 +164,10 @@ async def on_call_tool(
                 TextContent(
                     type="text",
                     text=json.dumps(
-                        {"upstreams": registry.status()},
+                        {
+                            "upstreams": registry.status(),
+                            "client_transport": client_transport_status(ctx),
+                        },
                         ensure_ascii=False,
                     ),
                 )
@@ -197,7 +201,7 @@ async def on_call_tool(
 
 server = Server(
     "FLAMORIS MCP Hub",
-    version="1.0.5",
+    version="1.0.6",
     lifespan=lifespan,
     on_list_tools=on_list_tools,
     on_call_tool=on_call_tool,
@@ -249,7 +253,7 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
 
     runtime_server = Server(
         "FLAMORIS MCP Hub",
-        version="1.0.5",
+        version="1.0.6",
         lifespan=runtime_lifespan,
         on_list_tools=on_list_tools,
         on_call_tool=on_call_tool,

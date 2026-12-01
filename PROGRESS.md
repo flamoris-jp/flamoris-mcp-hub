@@ -85,3 +85,9 @@ See [Updater contract](docs/UPDATER.md).
 The SDK pin now targets merged Updater correction
 `797d6f4e7bd4089e7c162fa50c10a0afae68370a`. Review and CI at this exact
 revision are pending. No runtime, trust, release, data or host state was changed.
+
+## 1.0.6 download capability observation
+
+Add request-scoped safe client flags to the status result. This is not a file
+download adapter or successful Files-to-Work transfer. Actual host observation
+and all reverse-transfer acceptance are independent gates.
