@@ -8,6 +8,9 @@ import json
 import logging
 import os
 import re
+import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,6 +30,43 @@ from .upstream import _tool_annotations
 MAX_CONTRACT_BYTES = 1024 * 1024
 MAX_TOOLS = 512
 TOOL_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
+
+_PRIVATE_DISCOVERY = ContextVar("private_catalog_discovery", default=False)
+_LOG_LOCK = threading.RLock()
+_LOG_USERS = 0
+_LOG_FACTORY = None
+_PREVIOUS_LOG_FACTORY = None
+
+
+@contextmanager
+def _private_discovery_logs():
+    """Redact this operation and its SDK child tasks, preserving concurrent logs."""
+    global _LOG_USERS, _LOG_FACTORY, _PREVIOUS_LOG_FACTORY
+
+    with _LOG_LOCK:
+        if _LOG_USERS == 0:
+            previous = logging.getLogRecordFactory()
+
+            def factory(*args, **kwargs):
+                record = previous(*args, **kwargs)
+                if _PRIVATE_DISCOVERY.get():
+                    record.msg = "Catalog discovery diagnostic redacted"
+                    record.args = ()
+                    record.exc_info = record.exc_text = record.stack_info = None
+                return record
+
+            _PREVIOUS_LOG_FACTORY, _LOG_FACTORY = previous, factory
+            logging.setLogRecordFactory(factory)
+        _LOG_USERS += 1
+    token = _PRIVATE_DISCOVERY.set(True)
+    try:
+        yield
+    finally:
+        _PRIVATE_DISCOVERY.reset(token)
+        with _LOG_LOCK:
+            _LOG_USERS -= 1
+            if _LOG_USERS == 0 and logging.getLogRecordFactory() is _LOG_FACTORY:
+                logging.setLogRecordFactory(_PREVIOUS_LOG_FACTORY)
 
 
 class _BoundedStream(httpx2.AsyncByteStream):
@@ -113,13 +153,16 @@ def _comparison(expected: dict[str, Any], actual: dict[str, Any]) -> dict[str, A
 
 async def _list_tools(url: str, headers: dict[str, str]) -> Any:
     # New client/session per endpoint, with no cached Hub/upstream connection.
-    async with _http_client(headers=headers) as client:
-        async with streamable_http_client(
-            url, http_client=client, max_sse_event_size=MAX_CONTRACT_BYTES
-        ) as streams:
-            async with ClientSession(*streams) as session:
-                await session.initialize()
-                return await session.list_tools()
+    # The scope includes transport/session creation AND teardown, since SDK
+    # parse/cleanup logs may contain response bodies, credentials or URLs.
+    with _private_discovery_logs():
+        async with _http_client(headers=headers) as client:
+            async with streamable_http_client(
+                url, http_client=client, max_sse_event_size=MAX_CONTRACT_BYTES
+            ) as streams:
+                async with ClientSession(*streams) as session:
+                    await session.initialize()
+                    return await session.list_tools()
 
 
 async def check_pair(config: UpstreamConfig, hub_url: str, hub_token: str) -> dict[str, Any]:

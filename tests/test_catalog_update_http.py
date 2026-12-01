@@ -1,17 +1,25 @@
 """Fresh upstream discovery and live activation over actual authenticated MCP HTTP."""
 
 import json
+import logging
 
 import httpx2
+import pytest
 import yaml
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server import Server
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
+from starlette.applications import Starlette
+from starlette.responses import Response
+from starlette.routing import Route
 from test_provenance_http import ANONYMOUS, SCHEMA, running
 
 from flamoris_mcp_hub.auth import CLIENTS_FILE_ENV, TOKEN_ENV
+from flamoris_mcp_hub.catalog_update import CatalogUpdateError
+from flamoris_mcp_hub.config import Catalog, ToolConfig, UpstreamConfig
 from flamoris_mcp_hub.server import create_app
+from flamoris_mcp_hub.upstream import UpstreamRegistry
 
 
 async def test_authenticated_check_apply_route_and_offline_rollback(tmp_path, monkeypatch):
@@ -106,3 +114,51 @@ async def test_authenticated_check_apply_route_and_offline_rollback(tmp_path, mo
                 assert rollback.structured_content["status"] == "rolled_back"
                 assert len(listed) == list_count and called == ["new"]
         assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("wire_format", ["json", "sse"])
+async def test_malformed_discovery_redacts_payload_urls_and_tracebacks(
+    tmp_path,
+    monkeypatch,
+    caplog,
+    wire_format,
+):
+    payload_marker = "PRIVATE_DISCOVERY_RESPONSE_MARKER"
+    endpoint_marker = "PRIVATE_DISCOVERY_ENDPOINT_MARKER"
+    credential_marker = "PRIVATE_DISCOVERY_CREDENTIAL_MARKER"
+    invalid_rpc = json.dumps({"jsonrpc": "2.0", "id": {"private": payload_marker}, "result": {}})
+
+    async def endpoint(request):
+        if request.method != "POST":
+            return Response(status_code=405)
+        if wire_format == "sse":
+            return Response(
+                "event: message\ndata: " + invalid_rpc + "\n\n", media_type="text/event-stream"
+            )
+        return Response(invalid_rpc, media_type="application/json")
+
+    app = Starlette(routes=[Route("/mcp", endpoint, methods=["POST", "GET", "DELETE"])])
+    monkeypatch.setenv("DISCOVERY_SECRET", credential_marker)
+    async with running(app) as url:
+        config = UpstreamConfig(
+            id="one",
+            namespace="one",
+            url=url + "?private=" + endpoint_marker,
+            api_key_env="DISCOVERY_SECRET",
+            tools=[ToolConfig(name="old")],
+        )
+        registry = UpstreamRegistry(Catalog([config]), catalog_state_dir=tmp_path)
+        # Exercise the SDK's actual malformed-response parser, including DEBUG
+        # transport diagnostics and cleanup, rather than a mocked thrown error.
+        with caplog.at_level(logging.DEBUG):
+            async with registry.run():
+                with pytest.raises(CatalogUpdateError, match="^catalog_discovery_failed$"):
+                    await registry.catalog_manager.check(registry, "one")
+        assert "Catalog discovery diagnostic redacted" in caplog.text
+        for marker in (payload_marker, endpoint_marker, credential_marker):
+            assert marker not in caplog.text
+        for record in caplog.records:
+            if record.getMessage() == "Catalog discovery diagnostic redacted":
+                assert record.args == ()
+                assert record.exc_info is None and record.exc_text is None
+                assert record.stack_info is None

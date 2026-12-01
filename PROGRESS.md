@@ -1,5 +1,12 @@
 # Explicit tool catalog management — 2026-12-01 (Hub #66)
 
+Review follow-up: redact SDK/HTTP discovery records (including parse tracebacks and
+cleanup) within the discovery task context, preserving concurrent unrelated logs.
+Treat unchanged applies as no-ops, retaining the useful previous generation,
+revision, saved bytes and desktop connection. Regression coverage includes real
+malformed JSON/SSE responses, overlapping/cancelled logging scopes and rollback
+after an unchanged reapply and restart.
+
 Adds opt-in `hub.catalog.check/apply/rollback` with fresh bounded HTTP discovery,
 reviewable schema/annotation diffs, authenticated full edit desktop observations,
 short-lived fenced candidates, private atomic tool-only snapshots and one previous
@@ -10,7 +17,7 @@ authorization/provenance, maintenance admission and no-replay remain in force.
 
 Source validation covers persistence/rollback/restart, malformed/offline discovery,
 readOnly desktop rejection, superseded candidates, in-flight refusal and write faults.
-Local full suite: **220 passed**, including actual authenticated MCP HTTP discovery,
+Local full suite: **225 passed**, including actual authenticated MCP HTTP discovery,
 live tool activation and forwarding. Ruff lint/format, diff whitespace checks and
 wheel build pass. These results do not certify a live FLAMORIS deployment.
 See [operator setup and limits](docs/CATALOG_UPDATES.md). Compose supplies an opt-in

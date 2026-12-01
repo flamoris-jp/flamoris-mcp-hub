@@ -301,7 +301,7 @@ async def test_readonly_registration_never_deletes_edit_tools_or_keeps_old_candi
         await task
 
 
-async def test_apply_disconnects_idle_desktop_and_keeps_reviewed_metadata(tmp_path):
+async def test_unchanged_apply_keeps_idle_desktop_and_reviewed_metadata(tmp_path):
     config = desktop_config()
     config.tools[1].description = "Reviewed editor operation"
     config.tools[1].annotations.destructive_hint = False
@@ -311,9 +311,41 @@ async def test_apply_disconnects_idle_desktop_and_keeps_reviewed_metadata(tmp_pa
         proposal = await registry.catalog_manager.check(registry, "cutwork")
         assert proposal["status"] == "matched"
         assert proposal["tools"][0]["description"] == "Reviewed editor operation"
-        await registry.catalog_manager.apply(registry, "cutwork", proposal["candidate_id"])
+        revision = proposal["revision"]
+        result = await registry.catalog_manager.apply(registry, "cutwork", proposal["candidate_id"])
+        assert result["status"] == "unchanged"
+        assert result["revision"] == revision
+        assert not result["desktop_reconnect_required"] and not result["client_refresh_required"]
+        assert not socket.closed and registry._connections["cutwork"].connected
+        assert not (tmp_path / "cutwork.json").exists()
+        await socket.close(1000)
         await task
-        assert socket.closed and not registry._connections["cutwork"].connected
+
+
+async def test_unchanged_apply_preserves_previous_generation_across_restart(tmp_path, discover):
+    source = http_config()
+    registry = UpstreamRegistry(Catalog([source]), catalog_state_dir=tmp_path)
+    async with registry.run():
+        manager = registry.catalog_manager
+        proposal = await manager.check(registry, "generation")
+        applied = await manager.apply(registry, "generation", proposal["candidate_id"])
+        revision = applied["revision"]
+        saved = (tmp_path / "generation.json").read_bytes()
+        repeated = await manager.check(registry, "generation")
+        assert repeated["status"] == "matched"
+        result = await invoke(
+            registry, "apply", upstream_id="generation", candidate_id=repeated["candidate_id"]
+        )
+        assert result.structured_content["status"] == "unchanged"
+        assert result.structured_content["revision"] == revision
+        assert (tmp_path / "generation.json").read_bytes() == saved
+        assert manager.records["generation"]["previous"][0]["name"] == "old"
+        assert "generation" not in manager.candidates
+    restarted = UpstreamRegistry(Catalog([source]), catalog_state_dir=tmp_path)
+    async with restarted.run():
+        restored = await restarted.catalog_manager.rollback(restarted, "generation", revision)
+        assert restored["status"] == "rolled_back"
+        assert "generation.old" in restarted.catalog.tools
 
 
 async def test_state_lock_and_changed_deployment_fail_closed(tmp_path, discover):

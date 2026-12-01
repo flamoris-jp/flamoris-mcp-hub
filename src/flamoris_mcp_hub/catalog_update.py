@@ -266,6 +266,18 @@ class CatalogManager:
         status: str,
     ) -> dict:
         key = config.id
+        if tool_data(config.tools) == tool_data(tools):
+            # Accepting an already-current candidate is a no-op, not a new
+            # generation. Keep the useful previous snapshot and live connections.
+            self.candidates.pop(key, None)
+            return {
+                "upstream_id": key,
+                "status": "unchanged",
+                "revision": self.revision(config),
+                "tool_count": len(tools),
+                "client_refresh_required": False,
+                "desktop_reconnect_required": False,
+            }
         if registry._active_calls[key] or key in registry._refreshing:
             raise CatalogUpdateError("upstream_busy")
         connection = registry._connections[key]
