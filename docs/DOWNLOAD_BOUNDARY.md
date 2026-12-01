@@ -1,4 +1,10 @@
-# Download boundary: observation before transport
+# Download boundary
+
+Hub 1.0.7 now implements the [native relay](NATIVE_DOWNLOADS.md). The diagnostic-only
+1.0.6 state below is historical; runtime HTTP status now reports the adapter ready
+and caller-scoped delivery observations. Client/Work acceptance is still separate.
+
+## Historical 1.0.6 observation
 
 Hub 1.0.6 adds `client_transport` to the existing status tool result. Inputs and
 tool descriptors are unchanged; no ChatGPT tool rescan is required for this

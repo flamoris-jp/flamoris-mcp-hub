@@ -45,6 +45,7 @@ class ToolConfig(BaseModel):
     description: str = ""
     annotations: CatalogAnnotations = Field(default_factory=CatalogAnnotations)
     file_params: list[StrictStr] | None = None
+    download_transport: Literal["header-lease-v1"] | None = None
     input_schema: dict[str, Any] = Field(
         default_factory=lambda: {
             "type": "object",
@@ -64,6 +65,10 @@ class ToolConfig(BaseModel):
         if self.file_params == []:
             self.file_params = None
         validate_file_params(self.file_params, self.input_schema)
+        if self.download_transport is not None and (
+            self.name != "files_download_prepare" or self.file_params is not None
+        ):
+            raise ValueError("invalid download tool contract")
         return self
 
     @model_serializer(mode="wrap")
@@ -71,6 +76,8 @@ class ToolConfig(BaseModel):
         value = handler(self)
         if self.file_params is None:
             value.pop("file_params", None)
+        if self.download_transport is None:
+            value.pop("download_transport", None)
         return value
 
 
@@ -107,7 +114,10 @@ class UpstreamConfig(BaseModel):
         if self.transport == "streamable-http" and self.url is None:
             raise ValueError("streamable-http requires url")
         if self.transport == "reverse-websocket":
-            if any(tool.file_params is not None for tool in self.tools):
+            if any(
+                tool.file_params is not None or tool.download_transport is not None
+                for tool in self.tools
+            ):
                 raise ValueError("file_params requires an HTTP producer with explicit metadata")
             if self.url is not None or not self.product_id or not self.connector_token_env:
                 raise ValueError(

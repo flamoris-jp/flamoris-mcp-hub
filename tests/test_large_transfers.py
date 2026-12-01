@@ -59,7 +59,7 @@ async def test_10mib_request_and_large_json_result(monkeypatch, tmp_path):
     monkeypatch.setattr(UpstreamRegistry, "call_public_tool", forward)
     app = create_app()
     async with (
-        app.app.app.router.lifespan_context(app.app.app),
+        app.app.app.app.router.lifespan_context(app.app.app.app),
         httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app), base_url="http://localhost:8765"
         ) as client,

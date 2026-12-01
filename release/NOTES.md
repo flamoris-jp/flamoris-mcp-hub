@@ -1,3 +1,22 @@
+# FLAMORIS MCP Hub 1.0.7
+
+Native download activation defaults off; the operator helper verifies the existing public route and private persistent state without restarting Hub. Work needs no public listener.
+
+Add the scoped download-only MCP file adapter, paired with Files 0.4.9. Pins the
+producer hint and fresh contracts; replaces internal leases with hidden native
+fixed-path/header targets bound to the real ingress credential. No bytes/target
+secrets enter public tool content. No caller bearer reaches the producer.
+
+Includes bounded, hash/size checked streaming, range/expiry/quota/credential checks,
+last-block integrity holdback, private diagnostics and scoped delivery observations.
+No Work inbound listener, port/proxy changes, arbitrary URL relay, file store or
+large-inline fallback. The existing HTTPS MCP subpath must be reachable and the
+client must negotiate the experimental extension. Actual host acceptance remains
+a separate gate. See docs/NATIVE_DOWNLOADS.md and Issue #71.
+
+Compatible from 1.0.3/1.0.4/1.0.5/1.0.6. Apply the new producer catalog only after
+matched installation; roll that catalog back before downgrading Hub.
+
 # FLAMORIS MCP Hub 1.0.6
 
 Add request-scoped `client_transport` observations to the existing status result.

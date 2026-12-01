@@ -4,6 +4,12 @@ Controller #26 adds [declarative image ComfyWorkFlow registration](https://githu
 
 Single-entry MCP hub for FLAMORIS, aggregating and routing namespaced tools across multiple MCP servers.
 
+Hub 1.0.7 adds a [scoped native file-download relay](docs/NATIVE_DOWNLOADS.md).
+Files keeps original-byte authority; Hub negotiates the pinned experimental file
+extension and streams a credential-bound download from the configured producer.
+Work pulls through the existing HTTPS MCP address and needs no inbound listener.
+Actual ChatGPT opt-in, public subpath and delivered files remain acceptance gates.
+
 Hub 1.0.6 adds a bounded `client_transport` observation to `hub.upstreams.list`.
 It reports this request's file-download declaration and protocol version without
 printing raw metadata. This is diagnostic only; no file download adapter is

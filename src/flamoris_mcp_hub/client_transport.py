@@ -7,7 +7,7 @@ FILES = "io.modelcontextprotocol/files"
 CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
 
 
-def client_transport_status(ctx):
+def client_transport_status(ctx, *, adapter_available=False, adapter_implemented=False):
     """Return only bounded flags, never arbitrary metadata or target credentials.
 
     Absence is not proof that the host cannot implement a future negotiated
@@ -26,6 +26,13 @@ def client_transport_status(ctx):
         "client_files_extension_present": isinstance(files, Mapping),
         "client_file_download_declared": declared,
         "client_files_revision_initial": isinstance(files, Mapping) and "revision" not in files,
-        "hub_file_download_available": False,
-        "download_state": "adapter_not_implemented",
+        "hub_file_download_available": adapter_available,
+        "hub_file_download_implemented": adapter_implemented or adapter_available,
+        "download_state": (
+            "adapter_ready"
+            if adapter_available
+            else "adapter_disabled"
+            if adapter_implemented
+            else "adapter_not_implemented"
+        ),
     }

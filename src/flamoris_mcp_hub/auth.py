@@ -15,6 +15,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 TOKEN_ENV = "FLAMORIS_MCP_HUB_CLIENT_TOKEN"
 CLIENTS_FILE_ENV = "FLAMORIS_MCP_HUB_CLIENTS_FILE"
 IDENTITY_SCOPE_KEY = "flamoris.hub.external_identity"
+CREDENTIAL_SCOPE_KEY = "flamoris.hub.authenticated_credential_digest"
 IDENTITY_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"
 MAX_CLIENTS = 64
 MAX_SESSIONS = 10000
@@ -165,6 +166,7 @@ class BearerAuth:
                 self._pending_sessions += 1
             trusted_scope = dict(scope)
             trusted_scope[IDENTITY_SCOPE_KEY] = identity
+            trusted_scope[CREDENTIAL_SCOPE_KEY] = supplied_digest
 
             async def bound_send(message):
                 nonlocal held_binding
