@@ -305,5 +305,5 @@ async def test_signing_key_cannot_be_an_ingress_client_credential(monkeypatch, t
     monkeypatch.setattr("flamoris_mcp_hub.server.start_registry", lambda: (catalog, registry))
     app = create_app()
     with pytest.raises(ValueError, match="independent"):
-        async with app.app.app.router.lifespan_context(app.app.app):
+        async with app.app.app.app.router.lifespan_context(app.app.app.app):
             raise AssertionError("unsafe configuration reached runtime")

@@ -61,6 +61,9 @@ def tool_file_params(tool: Any) -> list[str] | None:
     return names
 
 
-def contract_fields(names: list[str] | None) -> dict:
+def contract_fields(names: list[str] | None, download_transport=None) -> dict:
     # Omit the field entirely for legacy catalogs: preserve their stored digests.
-    return {} if names is None else {"file_params": names}
+    result = {} if names is None else {"file_params": names}
+    if download_transport is not None:
+        result["download_transport"] = download_transport
+    return result

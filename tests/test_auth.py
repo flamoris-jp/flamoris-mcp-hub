@@ -73,7 +73,7 @@ async def test_auth_keeps_sdk_host_and_origin_protection(monkeypatch, tmp_path):
     monkeypatch.setenv("FLAMORIS_MCP_HUB_CONFIG_DIR", str(tmp_path))
     app = create_app()
     async with (
-        app.app.app.router.lifespan_context(app.app.app),
+        app.app.app.app.router.lifespan_context(app.app.app.app),
         httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app), base_url="http://localhost"
         ) as client,

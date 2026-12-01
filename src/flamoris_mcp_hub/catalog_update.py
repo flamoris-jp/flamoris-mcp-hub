@@ -17,6 +17,7 @@ import anyio
 from flamoris_update_core.admission import guarded
 
 from .config import Catalog, ToolConfig, UpstreamConfig
+from .download_contract import tool_download_transport
 from .file_params import contract_fields, tool_file_params
 
 if TYPE_CHECKING:
@@ -71,7 +72,13 @@ def difference(before: list[ToolConfig], after: list[ToolConfig]) -> dict:
     for name in sorted(old.keys() & new.keys()):
         fields = [
             field
-            for field in ("description", "input_schema", "annotations", "file_params")
+            for field in (
+                "description",
+                "input_schema",
+                "annotations",
+                "file_params",
+                "download_transport",
+            )
             if getattr(old[name], field) != getattr(new[name], field)
         ]
         if fields:
@@ -181,7 +188,7 @@ class CatalogManager:
                         "description": t.description or "",
                         "input_schema": t.input_schema,
                         "annotations": _tool_annotations(t),
-                        **contract_fields(tool_file_params(t)),
+                        **contract_fields(tool_file_params(t), tool_download_transport(t)),
                     }
                     for t in listed.tools
                 ]

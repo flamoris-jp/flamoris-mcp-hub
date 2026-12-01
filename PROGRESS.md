@@ -91,3 +91,9 @@ revision are pending. No runtime, trust, release, data or host state was changed
 Add request-scoped safe client flags to the status result. This is not a file
 download adapter or successful Files-to-Work transfer. Actual host observation
 and all reverse-transfer acceptance are independent gates.
+
+## 1.0.7 scoped download adapter
+
+Implements the pinned download-only native gateway and fixed authenticated target
+path. Synthetic actual HTTP and locally paired real Files/Hub 50MiB/250MiB hashes
+passed. Public subpath, ChatGPT opt-in/Work artifact and iPad remain separate gates.

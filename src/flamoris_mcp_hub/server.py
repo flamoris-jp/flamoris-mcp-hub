@@ -5,6 +5,7 @@ import hmac
 import json
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Any
@@ -28,8 +29,11 @@ from starlette.types import Receive, Scope, Send
 
 from .auth import IDENTITY_SCOPE_KEY, BearerAuth, ExternalIdentity, client_token, configured_clients
 from .catalog_update import CatalogUpdateError
-from .client_transport import client_transport_status
+from .client_transport import FILES, client_transport_status
 from .config import env_file
+from .download_contract import KEY as DOWNLOAD_KEY
+from .download_policy import MARKER, MARKER_HEADER, download_policy
+from .downloads import DownloadRelay, require_download
 from .file_params import KEY
 from .reverse import DesktopGateway
 from .runtime import start_registry
@@ -118,7 +122,17 @@ async def on_list_tools(
             description=tool.description,
             input_schema=tool.input_schema,
             annotations=tool.annotations.to_mcp(),
-            meta={KEY: tool.file_params} if tool.file_params is not None else None,
+            meta=(
+                {
+                    **({KEY: tool.file_params} if tool.file_params is not None else {}),
+                    **(
+                        {DOWNLOAD_KEY: tool.download_transport}
+                        if tool.download_transport is not None
+                        else {}
+                    ),
+                }
+                or None
+            ),
         )
         for public_name, (_config, tool) in sorted(registry.catalog.tools.items())
     ]
@@ -166,7 +180,19 @@ async def on_call_tool(
                     text=json.dumps(
                         {
                             "upstreams": registry.status(),
-                            "client_transport": client_transport_status(ctx),
+                            **(
+                                {"downloads": registry.file_download_adapter.status(ctx)}
+                                if getattr(registry, "file_download_adapter", None) is not None
+                                else {}
+                            ),
+                            "client_transport": client_transport_status(
+                                ctx,
+                                adapter_available=bool(
+                                    getattr(registry, "file_download_adapter", None)
+                                    and registry.file_download_adapter.enabled
+                                ),
+                                adapter_implemented=True,
+                            ),
                         },
                         ensure_ascii=False,
                     ),
@@ -179,6 +205,11 @@ async def on_call_tool(
         return error_result(f"Unknown tool: {params.name}")
 
     _config, tool = entry
+    if tool.download_transport is not None:
+        relay = getattr(registry, "file_download_adapter", None)
+        if relay is None or not relay.enabled:
+            return error_result("native_downloads_disabled")
+        require_download(ctx)
     try:
         jsonschema.validate(instance=arguments, schema=tool.input_schema)
     except ValidationError as exc:
@@ -193,7 +224,41 @@ async def on_call_tool(
         if not isinstance(identity, ExternalIdentity):
             identity = None
         # Public arguments, headers and caller-supplied _meta are never identity sources.
-        return await registry.call_public_tool(params.name, arguments, identity=identity)
+        if tool.download_transport is not None:
+            relay = getattr(registry, "file_download_adapter", None)
+            if relay is None:
+                return error_result("download_adapter_unavailable")
+            started, wall_started = time.monotonic(), time.time()
+            result = await registry.call_public_tool(params.name, arguments, identity=identity)
+            if result.is_error:
+                return result.model_copy(update={"meta": None})
+            try:
+                return relay.issue(ctx, _config, result, started, wall_started)
+            except (ValueError, TypeError, KeyError):
+                return error_result("producer_download_unavailable")
+        result = await registry.call_public_tool(params.name, arguments, identity=identity)
+        if isinstance(result.meta, dict) and any(
+            key in result.meta for key in (FILES, DOWNLOAD_KEY)
+        ):
+            # An upstream action may have completed: retain its public receipt,
+            # but never forward unreviewed targets or encourage mutation replay.
+            return result.model_copy(
+                update={
+                    "meta": None,
+                    "is_error": True,
+                    "content": [
+                        *result.content,
+                        TextContent(
+                            type="text",
+                            text=(
+                                "Unconfigured file download metadata rejected; "
+                                "inspect the upstream receipt before retry"
+                            ),
+                        ),
+                    ],
+                }
+            )
+        return result
     except (ConnectionError, LookupError) as exc:
         logger.info("Tool %s unavailable: %s", params.name, exc)
         return error_result(str(exc))
@@ -201,7 +266,7 @@ async def on_call_tool(
 
 server = Server(
     "FLAMORIS MCP Hub",
-    version="1.0.6",
+    version="1.0.7",
     lifespan=lifespan,
     on_list_tools=on_list_tools,
     on_call_tool=on_call_tool,
@@ -229,6 +294,7 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
     token = client_token()  # Fail closed before starting a registry or listener.
     clients = configured_clients()
     holder = {}
+    downloads = DownloadRelay(mcp_path, transport_security(), policy=download_policy)
 
     @asynccontextmanager
     async def runtime_lifespan(_server):
@@ -245,15 +311,17 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
                         "provenance signing secret must be independent of client tokens"
                     )
         holder["registry"] = registry
+        registry.file_download_adapter = downloads
         try:
             async with registry.run():
                 yield registry
         finally:
+            downloads.clear()
             holder.pop("registry", None)
 
     runtime_server = Server(
         "FLAMORIS MCP Hub",
-        version="1.0.6",
+        version="1.0.7",
         lifespan=runtime_lifespan,
         on_list_tools=on_list_tools,
         on_call_tool=on_call_tool,
@@ -264,9 +332,43 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
         async def __call__(self, scope, receive, send):
             from .catalog_check import _private_discovery_logs
 
+            downloads.refresh()
+            if downloads.enabled:
+                runtime_server.extensions[FILES] = {"maxInlineBytes": 0}
+            else:
+                runtime_server.extensions.pop(FILES, None)
+            if scope.get("path") == downloads.path and scope["type"] == "http":
+                from mcp.server.transport_security import TransportSecurityMiddleware
+                from starlette.requests import Request
+
+                rejected = await TransportSecurityMiddleware(security).validate_request(
+                    Request(scope), is_post=False
+                )
+                if rejected is not None:
+                    return await rejected(scope, receive, send)
+                original_send = send
+
+                async def marked_send(message):
+                    if message["type"] == "http.response.start":
+                        message = dict(message)
+                        message["headers"] = [
+                            *message.get("headers", []),
+                            (MARKER_HEADER.lower().encode(), MARKER.encode()),
+                            (
+                                b"x-flamoris-file-downloads-enabled",
+                                b"true" if downloads.enabled else b"false",
+                            ),
+                        ]
+                    await original_send(message)
+
+                send = marked_send
             registry = holder.get("registry")
-            if registry is not None and any(
-                tool.file_params is not None for _config, tool in registry.catalog.tools.values()
+            if scope.get("path") == downloads.path or (
+                registry is not None
+                and any(
+                    tool.file_params is not None or tool.download_transport is not None
+                    for _config, tool in registry.catalog.tools.values()
+                )
             ):
                 with _private_discovery_logs("File transport diagnostic redacted"):
                     await super().__call__(scope, receive, send)
@@ -274,15 +376,17 @@ def create_app(*, host: str = "127.0.0.1", mcp_path: str = "/mcp") -> DesktopGat
                 await super().__call__(scope, receive, send)
 
     http = PrivateBearerAuth(
-        runtime_server.streamable_http_app(
-            streamable_http_path=mcp_path,
-            host=host,
-            transport_security=security,
-            max_request_body_size=MCP_REQUEST_BYTES,
-            # Large read results should not depend on a client's SSE event-size
-            # default. JSON responses are part of the standard MCP transport;
-            # GET/SSE notifications remain available.
-            json_response=True,
+        downloads.wrap(
+            runtime_server.streamable_http_app(
+                streamable_http_path=mcp_path,
+                host=host,
+                transport_security=security,
+                max_request_body_size=MCP_REQUEST_BYTES,
+                # Large read results should not depend on a client's SSE event-size
+                # default. JSON responses are part of the standard MCP transport;
+                # GET/SSE notifications remain available.
+                json_response=True,
+            )
         ),
         token,
         clients,
@@ -320,6 +424,7 @@ def main() -> None:
         runtime_app,
         host=args.host,
         port=args.port,
+        access_log=False,
         ws_max_size=4 * 1024 * 1024,
         ws_max_queue=4,
         ws_ping_interval=15,

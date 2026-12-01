@@ -25,6 +25,7 @@ from pydantic import HttpUrl, TypeAdapter
 
 from .auth import _token
 from .config import UpstreamConfig
+from .download_contract import tool_download_transport
 from .file_params import contract_fields, tool_file_params
 from .upstream import _tool_annotations
 
@@ -131,7 +132,7 @@ def _contract(listed: Any, namespace: str | None = None) -> dict[str, Any]:
         contract[tool.name[len(prefix) :]] = {
             "input_schema": tool.input_schema,
             "annotations": _tool_annotations(tool),
-            **contract_fields(tool_file_params(tool)),
+            **contract_fields(tool_file_params(tool), tool_download_transport(tool)),
         }
     _digest(contract)
     return contract
@@ -176,7 +177,7 @@ async def check_pair(config: UpstreamConfig, hub_url: str, hub_token: str) -> di
         tool.name: {
             "input_schema": tool.input_schema,
             "annotations": tool.annotations.to_mcp().model_dump(by_alias=True, exclude_none=True),
-            **contract_fields(tool.file_params),
+            **contract_fields(tool.file_params, tool.download_transport),
         }
         for tool in config.tools
     }

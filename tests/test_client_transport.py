@@ -94,5 +94,6 @@ async def test_authenticated_real_http_reports_each_calls_metadata_without_stick
                 assert body["upstreams"] == []
                 assert body["client_transport"]["client_file_download_declared"] is declared
                 assert not body["client_transport"]["hub_file_download_available"]
+                assert body["client_transport"]["hub_file_download_implemented"]
                 assert MARKER not in result.content[0].text
             assert registry.status() == []

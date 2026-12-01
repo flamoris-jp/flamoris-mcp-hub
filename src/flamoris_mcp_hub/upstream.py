@@ -16,6 +16,7 @@ from mcp.types import CallToolResult
 
 from .auth import ExternalIdentity
 from .config import Catalog, CatalogAnnotations, UpstreamConfig
+from .download_contract import tool_download_transport
 from .file_params import tool_file_params
 from .provenance import ProvenanceSigner
 from .reverse import ReverseConnection
@@ -153,6 +154,12 @@ class LazyConnection:
                 raise LookupError(
                     f"catalog mismatch: {self.config.id}.{configured.name} invalid file metadata"
                 ) from None
+            try:
+                download_transport = tool_download_transport(actual)
+            except ValueError:
+                raise LookupError("invalid upstream download metadata") from None
+            if configured.download_transport != download_transport:
+                raise LookupError("upstream download metadata changed")
             if configured.file_params != file_params:
                 raise LookupError(
                     f"catalog mismatch: {self.config.id}.{configured.name} file metadata changed"
@@ -164,7 +171,10 @@ class LazyConnection:
 
         privacy = (
             _private_discovery_logs("File transfer diagnostic redacted")
-            if any(tool.file_params is not None for tool in self.config.tools)
+            if any(
+                tool.file_params is not None or tool.download_transport is not None
+                for tool in self.config.tools
+            )
             else contextlib.nullcontext()
         )
         with privacy, anyio.CancelScope() as owner_scope:
