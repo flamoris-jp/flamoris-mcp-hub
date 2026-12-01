@@ -109,3 +109,19 @@ are not real ChatGPT native-download or public-proxy acceptance.
 Rollback restores the previous Hub catalog before downgrading producer/Hub;
 old Hub rejects the new hint. Existing files/ingress policies/settings stay under
 their existing owners. Native grants are ephemeral and die on restart.
+
+## Retained Docker bridge: inspect before activation
+
+The retained DECOPON producer is HTTP host-loopback behind Docker bridge. Files
+correctly refuses that binary hop: NAT does not preserve an actual loopback peer.
+Keep native downloads disabled until this producer route and the public Hub
+subpath are reviewed. Do not relax secure transport or automatically trust
+forwarded headers. A reviewed HTTPS producer route/trusted scheme-forwarding
+configuration, or a genuine loopback deployment, is needed.
+
+`scripts/diagnose_download_routes.py` runs read-only Docker/nginx inspection as
+root on the host. It emits only network/publication/trusted-peer fields and
+relevant static MCP/Files proxy routes; unrelated environment, tokens, custom
+authorization values, URL credentials/query/fragments and certificate keys are
+omitted. It changes no configuration and does not restart services. Use this
+evidence to prepare the exact deployment change before running activation.
