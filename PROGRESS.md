@@ -1,3 +1,17 @@
+# Host file-parameter forwarding — 2026-12-01 (1.0.5 source)
+
+Preserve and pin optional `openai/fileParams` using explicit typed catalog metadata.
+Validate complete host file schemas, review metadata-only changes, preserve old
+catalog digests and retain managed apply/rollback. URL-bearing arguments/results
+stay opaque; private validation/SDK diagnostics are sanitized. No binary relay,
+file state or experimental file-extension negotiation is added.
+
+Local validation: 234 tests passed plus Ruff formatting/lint. Includes actual MCP
+HTTP discovery/forwarding, mismatch and managed metadata persistence/rollback.
+CI adds retained 1.0.4 alongside 1.0.3 Updater installation checks on both
+architectures. Actual ChatGPT file injection and production activation remain
+separate from this source/transport acceptance. See docs/FILE_PARAMETERS.md.
+
 # Explicit tool catalog management — 2026-12-01 (Hub #66)
 
 Review follow-up: redact SDK/HTTP discovery records (including parse tracebacks and

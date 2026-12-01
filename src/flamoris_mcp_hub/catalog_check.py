@@ -25,6 +25,7 @@ from pydantic import HttpUrl, TypeAdapter
 
 from .auth import _token
 from .config import UpstreamConfig
+from .file_params import contract_fields, tool_file_params
 from .upstream import _tool_annotations
 
 MAX_CONTRACT_BYTES = 1024 * 1024
@@ -39,7 +40,7 @@ _PREVIOUS_LOG_FACTORY = None
 
 
 @contextmanager
-def _private_discovery_logs():
+def _private_discovery_logs(message="Catalog discovery diagnostic redacted"):
     """Redact this operation and its SDK child tasks, preserving concurrent logs."""
     global _LOG_USERS, _LOG_FACTORY, _PREVIOUS_LOG_FACTORY
 
@@ -50,7 +51,7 @@ def _private_discovery_logs():
             def factory(*args, **kwargs):
                 record = previous(*args, **kwargs)
                 if _PRIVATE_DISCOVERY.get():
-                    record.msg = "Catalog discovery diagnostic redacted"
+                    record.msg = _PRIVATE_DISCOVERY.get()
                     record.args = ()
                     record.exc_info = record.exc_text = record.stack_info = None
                 return record
@@ -58,7 +59,7 @@ def _private_discovery_logs():
             _PREVIOUS_LOG_FACTORY, _LOG_FACTORY = previous, factory
             logging.setLogRecordFactory(factory)
         _LOG_USERS += 1
-    token = _PRIVATE_DISCOVERY.set(True)
+    token = _PRIVATE_DISCOVERY.set(message)
     try:
         yield
     finally:
@@ -130,6 +131,7 @@ def _contract(listed: Any, namespace: str | None = None) -> dict[str, Any]:
         contract[tool.name[len(prefix) :]] = {
             "input_schema": tool.input_schema,
             "annotations": _tool_annotations(tool),
+            **contract_fields(tool_file_params(tool)),
         }
     _digest(contract)
     return contract
@@ -174,6 +176,7 @@ async def check_pair(config: UpstreamConfig, hub_url: str, hub_token: str) -> di
         tool.name: {
             "input_schema": tool.input_schema,
             "annotations": tool.annotations.to_mcp().model_dump(by_alias=True, exclude_none=True),
+            **contract_fields(tool.file_params),
         }
         for tool in config.tools
     }

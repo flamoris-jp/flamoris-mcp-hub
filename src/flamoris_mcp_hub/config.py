@@ -9,7 +9,18 @@ from dotenv import load_dotenv
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StrictBool, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    StrictBool,
+    StrictStr,
+    model_serializer,
+    model_validator,
+)
+
+from .file_params import validate_file_params
 
 
 class CatalogAnnotations(BaseModel):
@@ -33,6 +44,7 @@ class ToolConfig(BaseModel):
     name: str = Field(pattern=r"^[A-Za-z0-9_.-]+$")
     description: str = ""
     annotations: CatalogAnnotations = Field(default_factory=CatalogAnnotations)
+    file_params: list[StrictStr] | None = None
     input_schema: dict[str, Any] = Field(
         default_factory=lambda: {
             "type": "object",
@@ -49,7 +61,17 @@ class ToolConfig(BaseModel):
             raise ValueError(f"invalid input_schema for {self.name}: {exc.message}") from exc
         if self.input_schema.get("type") != "object":
             raise ValueError(f"input_schema for {self.name} must describe an object")
+        if self.file_params == []:
+            self.file_params = None
+        validate_file_params(self.file_params, self.input_schema)
         return self
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        value = handler(self)
+        if self.file_params is None:
+            value.pop("file_params", None)
+        return value
 
 
 class UpstreamConfig(BaseModel):
@@ -85,6 +107,8 @@ class UpstreamConfig(BaseModel):
         if self.transport == "streamable-http" and self.url is None:
             raise ValueError("streamable-http requires url")
         if self.transport == "reverse-websocket":
+            if any(tool.file_params is not None for tool in self.tools):
+                raise ValueError("file_params requires an HTTP producer with explicit metadata")
             if self.url is not None or not self.product_id or not self.connector_token_env:
                 raise ValueError(
                     "reverse-websocket requires product_id and connector_token_env, no url"

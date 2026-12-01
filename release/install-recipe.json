@@ -3,16 +3,17 @@
   "sql_files": [],
   "recipe": {
     "application_id": "flamoris-mcp-hub",
-    "release": "1.0.4",
+    "release": "1.0.5",
     "platform": "linux/amd64",
     "compatible_from": [
-      "1.0.3"
+      "1.0.3",
+      "1.0.4"
     ],
     "dependencies": {},
     "settings": [
       {
         "key": "PORT",
-        "label": "待受ポート",
+        "label": "\u5f85\u53d7\u30dd\u30fc\u30c8",
         "default": "8769",
         "secret": false,
         "required": false,
@@ -21,7 +22,7 @@
       },
       {
         "key": "HUB_TOKEN",
-        "label": "Hub接続トークン",
+        "label": "Hub\u63a5\u7d9a\u30c8\u30fc\u30af\u30f3",
         "default": "",
         "secret": true,
         "required": false,
@@ -30,7 +31,7 @@
       },
       {
         "key": "ALLOWED_HOSTS",
-        "label": "プロキシ経由で許可するHost（カンマ区切り）",
+        "label": "\u30d7\u30ed\u30ad\u30b7\u7d4c\u7531\u3067\u8a31\u53ef\u3059\u308bHost\uff08\u30ab\u30f3\u30de\u533a\u5207\u308a\uff09",
         "default": "",
         "secret": false,
         "required": false,
@@ -44,7 +45,7 @@
     },
     "application": {
       "application_id": "flamoris-mcp-hub",
-      "release": "1.0.4",
+      "release": "1.0.5",
       "directories": [
         {
           "path": "${root}/config"
