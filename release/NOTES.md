@@ -1,3 +1,7 @@
+# FLAMORIS MCP Hub 1.0.8
+
+Align the managed MP4 upload catalog with Generation 1.5.0. Existing 25 Generation tools and routing authority remain unchanged. Retained deployed catalog requires explicit refresh.
+
 # FLAMORIS MCP Hub 1.0.7
 
 Native download activation defaults off; the operator helper verifies the existing public route and private persistent state without restarting Hub. Work needs no public listener.

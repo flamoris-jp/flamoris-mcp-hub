@@ -135,7 +135,7 @@ p=Path(os.environ.get(STATE_ENV, ""))
 assert p.is_absolute()
 s=p.stat()
 assert stat.S_ISDIR(s.st_mode) and s.st_uid==os.geteuid()==10001 and not s.st_mode&0o077
-assert version("flamoris-mcp-hub")=="1.0.7"
+assert version("flamoris-mcp-hub")=="1.0.8"
 url=public_mcp_url(sys.argv[1]) if sys.argv[1] else None
 print(json.dumps(dict(state=str(p),inode=s.st_ino,device=s.st_dev,url=url)))
 """

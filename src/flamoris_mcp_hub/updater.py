@@ -21,7 +21,7 @@ def inspect_domain(config, resources):
 
 
 def factory(config):
-    return ApplicationOwner(config, "flamoris-mcp-hub", "1.0.7", inspect_domain)
+    return ApplicationOwner(config, "flamoris-mcp-hub", "1.0.8", inspect_domain)
 
 
 def main():
