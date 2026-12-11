@@ -404,6 +404,7 @@ tools:
         - image/jpeg
         - image/webp
         - audio/wav
+        - video/mp4
         title: Mime Type
         type: string
       size_bytes:
