@@ -516,7 +516,8 @@
             "image/png",
             "image/jpeg",
             "image/webp",
-            "audio/wav"
+            "audio/wav",
+            "video/mp4"
           ],
           "title": "Mime Type",
           "type": "string"

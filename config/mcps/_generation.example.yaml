@@ -343,7 +343,7 @@ tools:
     readOnlyHint: false
     destructiveHint: false
     openWorldHint: false
-  description: Snapshot a generated image/audio asset as an immutable expiring input.
+  description: Snapshot a generated image/audio/video asset as an immutable expiring input.
   input_schema:
     type: object
     properties:
