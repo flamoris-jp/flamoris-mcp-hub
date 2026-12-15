@@ -142,7 +142,8 @@ resource/download endpoint still require independent client acceptance (#8).
 
 ### Native Music results
 
-Native Music generation and transcription use the existing `workflows.build`,
+Generation’s `music-compose`, `music-native-generate` and independent
+`music-transcribe` templates use the existing `workflows.build`,
 `jobs.submit/status/result` and bounded `assets.prepare/read` tools. The build
 parameters remain opaque to the Hub; the Generation provider validates them.
 No new music-specific Hub route or tool schema is required. Generation owns
