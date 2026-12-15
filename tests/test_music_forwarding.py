@@ -1,6 +1,7 @@
 """Native Music stays on the existing opaque Generation tool contracts."""
 
 import base64
+import copy
 import hashlib
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,25 +34,42 @@ def generation_catalog(tmp_path, state):
     return catalog
 
 
+SCORE = ("score.abc", "score", "text/vnd.abc")
+METADATA = ("request.json", "metadata", "application/json")
+AUDIO = ("music.wav", "audio", "audio/wav")
+
+
 @pytest.mark.parametrize(
-    "template,parameters",
+    "template,parameters,outputs",
     [
         (
-            "music-generate",
-            {
-                "style": "instrumental",
-                "lyrics": "",
-                "seconds": 8,
-                "steps": 4,
-                "seed": 20261003,
-                "lm_seed": 20261003,
-            },
+            "music-compose",
+            {"style": "piano", "composition": {"seed": 11}},
+            [SCORE, METADATA],
         ),
-        ("music-transcribe", {"audio": "b" * 32, "max_seconds": 30, "melody_only": False}),
+        (
+            "music-native-generate",
+            {
+                "style": "piano",
+                "score_source": "provided",
+                "abc": "X:1\nK:C\nC D E F|\n",
+                "semantic": {"seed": 22},
+                "acoustic": {"seed": 33},
+            },
+            [AUDIO, SCORE, METADATA],
+        ),
+        (
+            "music-transcribe",
+            {"audio": "b" * 32, "max_seconds": 30, "melody_only": False},
+            [
+                ("score.mid", "midi", "audio/midi"),
+                ("annotations.json", "metadata", "application/json"),
+            ],
+        ),
     ],
 )
 async def test_native_music_parameters_and_multiasset_results_cross_server_boundary(
-    tmp_path, fake_transport, monkeypatch, template, parameters
+    tmp_path, fake_transport, monkeypatch, template, parameters, outputs
 ):
     catalog = generation_catalog(tmp_path, fake_transport)
     assets = [
@@ -63,24 +81,12 @@ async def test_native_music_parameters_and_multiasset_results_cross_server_bound
             "media_kind": kind,
             "mime_type": mime,
         }
-        for index, (filename, kind, mime) in enumerate(
-            (
-                ("score.mid", "midi", "audio/midi"),
-                ("score.abc", "score", "text/vnd.abc"),
-                ("annotations.json", "metadata", "application/json"),
-                ("music.wav", "audio", "audio/wav"),
-            )
-        )
+        for index, (filename, kind, mime) in enumerate(outputs)
     ]
-    result = CallToolResult(
-        content=[],
-        structured_content={
-            "job_id": JOB_ID,
-            "status": "completed",
-            "assets": assets,
-            "abc_error": "optional score unavailable",
-        },
-    )
+    payload = {"job_id": JOB_ID, "status": "completed", "assets": assets}
+    if template == "music-transcribe":
+        payload["abc_error"] = "optional score unavailable"
+    result = CallToolResult(content=[], structured_content=payload)
     original = FakeSession.call_tool
 
     async def upstream_result(self, name, arguments):
@@ -94,6 +100,7 @@ async def test_native_music_parameters_and_multiasset_results_cross_server_bound
         ("jobs.status", {"job_id": JOB_ID}),
         ("jobs.result", {"job_id": JOB_ID}),
     ]
+    expected_calls = copy.deepcopy(calls)
     hub = UpstreamRegistry(catalog)
     ctx = SimpleNamespace(lifespan_context=hub)
     assert fake_transport["connections"] == 0
@@ -103,7 +110,7 @@ async def test_native_music_parameters_and_multiasset_results_cross_server_bound
                 ctx, CallToolRequestParams(name="generation." + name, arguments=arguments)
             )
             assert received is result
-    assert fake_transport["requests"] == calls
+    assert fake_transport["requests"] == expected_calls
     assert fake_transport["connections"] == 1
 
 
