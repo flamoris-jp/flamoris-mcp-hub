@@ -1,5 +1,5 @@
 # Exact Generation catalog; update the deployed catalog in the same maintenance window.
-# Exported from Generation e1e9ef7bcb0aae1d6a1b65e53ebf4fcdd68cad97 (25 tools).
+# Paired with Generation studio.media (26 tools).
 id: generation
 # Optional trusted per-client context; configure matched Generation verifier first.
 # external_provenance_secret_env: GENERATION_PROVENANCE_SECRET
@@ -477,3 +477,38 @@ tools:
     required:
     - upload_id
     title: finish_input_uploadArguments
+- name: studio.media
+  annotations:
+    readOnlyHint: false
+    destructiveHint: false
+    idempotentHint: false
+    openWorldHint: true
+  description: Share Studio media without bytes. files takes root_id,path,revision,size_bytes,sha256
+    from Files stat. save takes name and draft. list takes kind. get/preview take
+    id. submit takes id, preview_digest and accept_google_charge=true only with explicit
+    paid approval. history takes kind, result takes executionId, reuse takes assetId.
+    Never retry uncertain submission.
+  input_schema:
+    type: object
+    properties:
+      action:
+        enum:
+        - files
+        - save
+        - list
+        - get
+        - preview
+        - submit
+        - history
+        - result
+        - reuse
+        title: Action
+        type: string
+      payload:
+        additionalProperties: true
+        title: Payload
+        type: object
+    required:
+    - action
+    - payload
+    title: studio_mediaArguments

@@ -516,7 +516,7 @@ catalog when adding these tools.
 
 ## Generation catalog rollout
 
-The matching Generation catalog contains 25 tools. Removed `workflows.register/verify`
+The matching Generation catalog contains 26 tools. Removed `workflows.register/verify`
 and v3 definitions must also be removed from deployment-local YAML;
 otherwise lazy discovery blocks the affected connection before forwarding, including
 health calls. Refresh only the tool catalog while preserving deployment settings,
