@@ -616,5 +616,43 @@
       "idempotentHint": true,
       "openWorldHint": false
     }
+  },
+  "studio.media": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "files",
+            "save",
+            "list",
+            "get",
+            "preview",
+            "submit",
+            "history",
+            "result",
+            "reuse"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "action",
+        "payload"
+      ],
+      "title": "studio_mediaArguments"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
   }
 }

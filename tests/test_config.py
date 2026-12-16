@@ -11,7 +11,8 @@ def test_generation_template_exposes_workflow_and_delete_schema(tmp_path: Path, 
     template = Path(__file__).parents[1] / "config/mcps/_generation.example.yaml"
     raw = yaml.safe_load(template.read_text(encoding="utf-8"))
     schemas = {tool["name"]: tool["input_schema"] for tool in raw["tools"]}
-    assert len(schemas) == 25
+    assert len(schemas) == 26
+    assert "studio.media" in schemas
     assert {"comfy.register", "comfy.get"} <= set(schemas)
     assert not {"workflows.register", "workflows.verify"} & set(schemas)
     assert not any(name.startswith("workflows.v3.") for name in schemas)
