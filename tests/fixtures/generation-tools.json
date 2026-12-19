@@ -654,5 +654,66 @@
       "idempotentHint": false,
       "openWorldHint": true
     }
+  },
+  "loras.list": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        }
+      },
+      "title": "list_trained_lorasArguments"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  "loras.register": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "model_name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}\\.safetensors$",
+          "title": "Model Name",
+          "type": "string"
+        },
+        "sha256": {
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "model_name",
+        "sha256"
+      ],
+      "title": "register_trained_loraArguments"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   }
 }

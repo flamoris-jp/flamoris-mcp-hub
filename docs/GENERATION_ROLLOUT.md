@@ -1,8 +1,10 @@
 # Generation / Hub paired rollout acceptance
 
-The matching source catalog exposes 26 external Generation tools: 24 retained
-operations plus `comfy.register/get` for the accepted bounded checkpoint
-txt2img/img2img profile. Old `workflows.register/verify`, custom qualification
+The matching 28-tool Generation catalog adds loras.list and loras.register.
+Use signed provenance and separate Controller grants for these operations.
+Keep automatic retries disabled. After an uncertain publication check the
+receipt and catalog before retrying the same name and digest.
+Old `workflows.register/verify`, custom qualification
 and every Image v3 tool remain retired. Built-in/native recipes, jobs, assets
 and bounded inputs remain. See [COMFY_REGISTRATION.md](COMFY_REGISTRATION.md). Updating the tracked underscore template does not update the
 deployment-local `generation.yaml` or the running Hub process.
@@ -33,7 +35,7 @@ volumes. A rollback target must include JobStore uncertain-submit hardening;
 rolling back to code that releases an ambiguous submission's reservation is not a
 safe recovery plan.
 
-Use `_generation.example.yaml` from the same 26-tool contract as the deployed
+Use `_generation.example.yaml` from the same 28-tool contract as the deployed
 Generation revision. An older 23-tool runtime catalog fails whole-catalog parity
 against this export; do not bypass that refusal. Remove the retired tools from the deployment-local catalog
 rather than retaining the old v3 profile. Update the two services in one maintenance
@@ -96,7 +98,7 @@ Hub, initializes them, and requests `tools/list` once from each. It makes no
 `tools/call`, verification, submission, runtime activation or readiness mutation.
 It compares every tool name, input schema and annotation against the runtime
 YAML. The Hub comparison includes the selected namespace only, so unrelated
-upstreams may remain configured. The direct upstream comparison requires the whole selected 26-tool profile. Missing or
+upstreams may remain configured. The direct upstream comparison requires the whole selected 28-tool profile. Missing or
 additional retired tools are a mismatch in this explicit whole-catalog check.
 
 Success exits zero with `status: matched` and matching contract digests for the
@@ -140,7 +142,7 @@ rollback gates complete solely because source tests or a catalog receipt pass.
 ## Reference speech upload enum
 
 Controller #21 / Controller #22 and Generation #86 add `audio/wav` to the existing
-`inputs.upload.begin` MIME enum. The other 26-tool schemas, chunk bounds,
+`inputs.upload.begin` MIME enum. The other 28-tool schemas, chunk bounds,
 signed-context behavior and routing implementation remain unchanged. Upgrade the
 matched producer and copy the additive enum into the existing generation catalog;
 do not replace desktop catalogs or remove concurrent Kachinco upload entries.

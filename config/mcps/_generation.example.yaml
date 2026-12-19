@@ -1,5 +1,5 @@
 # Exact Generation catalog; update the deployed catalog in the same maintenance window.
-# Paired with Generation studio.media (26 tools).
+# Paired with Generation 2.5.0 (28 tools).
 id: generation
 # Optional trusted per-client context; configure matched Generation verifier first.
 # external_provenance_secret_env: GENERATION_PROVENANCE_SECRET
@@ -523,3 +523,48 @@ tools:
     - action
     - payload
     title: studio_mediaArguments
+- name: loras.list
+  annotations:
+    readOnlyHint: true
+    destructiveHint: false
+    openWorldHint: false
+  description: List authorized training receipts. Continue with next_cursor until null.
+  input_schema:
+    type: object
+    properties:
+      after:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: After
+    title: list_trained_lorasArguments
+- name: loras.register
+  annotations:
+    readOnlyHint: false
+    destructiveHint: false
+    idempotentHint: true
+    openWorldHint: false
+  description: Publish an approved receipt to the shared LoRA catalog. Check ready before use.
+  input_schema:
+    type: object
+    properties:
+      job_id:
+        maxLength: 32
+        pattern: ^[a-f0-9]{32}$
+        title: Job Id
+        type: string
+      model_name:
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.safetensors$
+        title: Model Name
+        type: string
+      sha256:
+        maxLength: 64
+        pattern: ^[a-f0-9]{64}$
+        title: Sha256
+        type: string
+    required:
+    - job_id
+    - model_name
+    - sha256
+    title: register_trained_loraArguments
