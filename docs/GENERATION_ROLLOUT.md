@@ -1,6 +1,14 @@
 # Generation / Hub paired rollout acceptance
 
-The matching 28-tool Generation catalog adds loras.list and loras.register.
+The Generation 2.7.0 catalog has 29 tools. Update the upstream first and
+refresh the static catalog in the same window. The new inputs.import_files
+requires signed provenance plus explicit upstream Files grants. Only metadata
+and input IDs cross the Hub. Keep Files service credentials on Generation.
+For interrupted imports, check the result before explicitly resuming with
+the original private batch ID and ordered manifest. Do not submit a partial set.
+See [direct Files import](https://github.com/flamoris-jp/flamoris-generation-mcp/blob/main/docs/LORA_TRAINING.md#direct-files-import-270).
+
+The existing loras.list and loras.register tools retain their own grants.
 Use signed provenance and separate Controller grants for these operations.
 Keep automatic retries disabled. After an uncertain publication check the
 receipt and catalog before retrying the same name and digest.
@@ -35,7 +43,7 @@ volumes. A rollback target must include JobStore uncertain-submit hardening;
 rolling back to code that releases an ambiguous submission's reservation is not a
 safe recovery plan.
 
-Use `_generation.example.yaml` from the same 28-tool contract as the deployed
+Use `_generation.example.yaml` from the same 29-tool contract as the deployed
 Generation revision. An older 23-tool runtime catalog fails whole-catalog parity
 against this export; do not bypass that refusal. Remove the retired tools from the deployment-local catalog
 rather than retaining the old v3 profile. Update the two services in one maintenance
@@ -98,7 +106,7 @@ Hub, initializes them, and requests `tools/list` once from each. It makes no
 `tools/call`, verification, submission, runtime activation or readiness mutation.
 It compares every tool name, input schema and annotation against the runtime
 YAML. The Hub comparison includes the selected namespace only, so unrelated
-upstreams may remain configured. The direct upstream comparison requires the whole selected 28-tool profile. Missing or
+upstreams may remain configured. The direct upstream comparison requires the whole selected 29-tool profile. Missing or
 additional retired tools are a mismatch in this explicit whole-catalog check.
 
 Success exits zero with `status: matched` and matching contract digests for the

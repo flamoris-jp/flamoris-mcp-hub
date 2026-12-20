@@ -1,5 +1,5 @@
 # Exact Generation catalog; update the deployed catalog in the same maintenance window.
-# Paired with Generation 2.5.0 (28 tools).
+# Paired with Generation 2.7.0 (29 tools).
 id: generation
 # Optional trusted per-client context; configure matched Generation verifier first.
 # external_provenance_secret_env: GENERATION_PROVENANCE_SECRET
@@ -568,3 +568,60 @@ tools:
     - model_name
     - sha256
     title: register_trained_loraArguments
+- name: inputs.import_files
+  annotations:
+    readOnlyHint: false
+    destructiveHint: false
+    idempotentHint: true
+    openWorldHint: true
+  description: Import 1–32 pinned Files images in order. Reuse the private batch ID to resume. Only use parameters for workflows.build when complete is true.
+  input_schema:
+    type: object
+    properties:
+      batch_id:
+        maxLength: 32
+        pattern: ^[a-f0-9]{32}$
+        title: Batch Id
+        type: string
+      sources:
+        items:
+          additionalProperties: false
+          properties:
+            root_id:
+              pattern: ^[a-z][a-z0-9_-]{0,47}$
+              title: Root Id
+              type: string
+            path:
+              maxLength: 1024
+              minLength: 1
+              title: Path
+              type: string
+            revision:
+              pattern: ^sha256:[a-f0-9]{64}$
+              title: Revision
+              type: string
+            sha256:
+              pattern: ^sha256:[a-f0-9]{64}$
+              title: Sha256
+              type: string
+            size_bytes:
+              exclusiveMinimum: 0
+              maximum: 8388608
+              title: Size Bytes
+              type: integer
+          required:
+          - root_id
+          - path
+          - revision
+          - sha256
+          - size_bytes
+          title: Source
+          type: object
+        maxItems: 32
+        minItems: 1
+        title: Sources
+        type: array
+    required:
+    - batch_id
+    - sources
+    title: import_file_inputsArguments
