@@ -786,5 +786,39 @@
       "idempotentHint": true,
       "openWorldHint": true
     }
+  },
+  "assets.exchange_dropbox": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "title": "Asset Id",
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}:[0-9]{3,6}$"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+        }
+      },
+      "required": [
+        "asset_id",
+        "sha256",
+        "job_id"
+      ],
+      "title": "export_asset_to_dropboxArguments"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
   }
 }
