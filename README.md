@@ -516,7 +516,7 @@ catalog when adding these tools.
 
 ## Generation catalog rollout
 
-The matching Generation catalog contains 29 tools. Generation 2.7.0 adds `inputs.import_files` for opt-in direct image imports. Keep the Files credential and folder grants on Generation. Removed `workflows.register/verify`
+The matching Generation 2.12.0 catalog contains 30 tools. `assets.exchange_dropbox` delegates a pinned, caller-owned asset to Files' existing private upload and Dropbox exchange APIs; Hub forwards metadata only, without credentials, bytes or independent receipt state. Generation 2.7.0 adds `inputs.import_files` for opt-in direct image imports. Keep the Files credential and folder grants on Generation. Removed `workflows.register/verify`
 and v3 definitions must also be removed from deployment-local YAML;
 otherwise lazy discovery blocks the affected connection before forwarding, including
 health calls. Refresh only the tool catalog while preserving deployment settings,
