@@ -11,7 +11,7 @@ def test_generation_template_exposes_workflow_and_delete_schema(tmp_path: Path, 
     template = Path(__file__).parents[1] / "config/mcps/_generation.example.yaml"
     raw = yaml.safe_load(template.read_text(encoding="utf-8"))
     schemas = {tool["name"]: tool["input_schema"] for tool in raw["tools"]}
-    assert len(schemas) == 29
+    assert len(schemas) == 30
     batch = schemas["inputs.import_files"]
     assert batch["required"] == ["batch_id", "sources"]
     sources = batch["properties"]["sources"]
@@ -94,6 +94,8 @@ def test_generation_template_exposes_workflow_and_delete_schema(tmp_path: Path, 
     assert "generation.inputs.import_files" in catalog.tools
     assert "generation.assets.delete" in catalog.tools
     assert "generation.assets.prepare" in catalog.tools
+    assert schemas["assets.exchange_dropbox"]["required"] == ["asset_id", "sha256", "job_id"]
+    assert "generation.assets.exchange_dropbox" in catalog.tools
     assert "generation.assets.read" in catalog.tools
     assert {"generation.inputs.create", "generation.inputs.get", "generation.inputs.delete"} <= set(
         catalog.tools
